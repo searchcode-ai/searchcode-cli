@@ -1,7 +1,7 @@
 {
   "name": "@searchcode/cli",
   "description": "Command-line client for searchcode.ai — search the source code of the public web from your terminal.",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "MIT",
   "type": "module",
   "engines": {
@@ -36,7 +36,7 @@
     "src"
   ],
   "dependencies": {
-    "@searchcode/core": "^0.1.0"
+    "@searchcode/core": "^0.2.0"
   },
   "scripts": {
     "test": "node --test test/*.test.js"

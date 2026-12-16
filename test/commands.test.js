@@ -40,13 +40,20 @@ test('every required parameter is listed as required', () => {
   }
 });
 
-test('path parameters are positional, query parameters are flags', () => {
+test('path parameters are positional, query and body parameters are flags', () => {
   for (const command of COMMANDS) {
     const route = CUSTOMER_API_ROUTES[command.routeId];
     const path = (route.params ?? []).filter((p) => p.in === 'path').map((p) => p.name);
-    const query = (route.params ?? []).filter((p) => p.in === 'query').map((p) => p.name);
+    const flags = (route.params ?? []).filter((p) => p.in === 'query' || p.in === 'body').map((p) => p.name);
     assert.deepEqual(command.positional.map((p) => p.name), path, command.name);
-    assert.deepEqual(command.flags.map((f) => f.name), query, command.name);
+    assert.deepEqual(command.flags.map((f) => f.name), flags, command.name);
+  }
+});
+
+test('the advertised cost text shows credits and dollars', () => {
+  for (const command of COMMANDS) {
+    assert.match(command.cost, /^[0-9.]+ credits? \(\$[0-9.]+\)$/, command.name);
+    assert.ok(command.cost.startsWith(`${command.credits} credit`), command.name);
   }
 });
 

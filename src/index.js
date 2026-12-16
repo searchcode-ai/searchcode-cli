@@ -7,6 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { Api, ApiError, configFromEnv, creditsFor, hintFor, minTierFor } from '@searchcode/core';
 import { COMMANDS } from './commands.js';
 
+const kebab = (name) => name.replace(/_/g, '-').replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
+
 function parseArgs(argv) {
   const positional = [];
   const flags = {};
@@ -57,7 +59,7 @@ function usage() {
 
 function commandHelp(command) {
   const lines = [`searchcode ${command.name} — ${command.summary}`, ''];
-  lines.push(`Costs ${command.credits} credit${command.credits === 1 ? '' : 's'}. Requires the ${command.minTier} plan or above.`);
+  lines.push(`Costs ${command.cost}. Requires the ${command.minTier} plan or above.`);
   lines.push('');
   if (command.positional.length) {
     lines.push('Arguments:');
@@ -91,9 +93,14 @@ function render(payload) {
   // clients.mjs asserts against the live API that every key a command can return is listed here,
   // because an unlisted key silently degrades this command to raw JSON.
   const rows = payload.sites ?? payload.domains ?? payload.results ?? payload.rows
-    ?? payload.products ?? payload.shops ?? payload.hits ?? payload.items;
+    ?? payload.products ?? payload.shops ?? payload.hits ?? payload.items
+    ?? payload.places ?? payload.candidates ?? payload.predictions;
   if (!Array.isArray(rows)) return JSON.stringify(payload, null, 2);
-  if (rows.length === 0) return 'No results.';
+  // A search page with more rows names the command that reads the next one.
+  const more = payload.has_more && payload.cursor && payload.search_id
+    ? `more: searchcode results ${payload.search_id} --cursor ${payload.cursor}`
+    : '';
+  if (rows.length === 0) return more ? `No results on this page.\n${more}` : 'No results.';
   const out = [];
   // Likewise the count: "total_sites" for a technology query, "total" for the domain index.
   const total = payload.total_sites ?? payload.total ?? payload.sites;
@@ -110,6 +117,7 @@ function render(payload) {
       .join('  ');
     out.push(primary ? `${primary}  ${rest}` : rest);
   }
+  if (more) out.push('', more);
   if (payload._creditsRemaining !== undefined) {
     // Enterprise keys are uncapped and report a u64 sentinel rather than a balance.
     const unlimited = payload._creditsRemaining > Number.MAX_SAFE_INTEGER;
@@ -147,7 +155,9 @@ export async function main(argv = process.argv.slice(2)) {
     if (positional[index] !== undefined) params[param.name] = positional[index];
   });
   for (const flag of command.flags) {
-    if (flags[flag.name] !== undefined) params[flag.name] = flags[flag.name];
+    // Flags take the parameter name or its kebab-case form (--textQuery or --text-query).
+    const value = flags[flag.name] ?? flags[kebab(flag.name)];
+    if (value !== undefined) params[flag.name] = value;
   }
   const missing = command.required.filter((n) => params[n] === undefined);
   if (missing.length) {
